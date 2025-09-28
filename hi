@@ -1,0 +1,136 @@
+
+-- 0) show current context 
+SELECT CURRENT_DATABASE() AS current_db, CURRENT_SCHEMA() AS current_schema, CURRENT_ROLE() AS current_role, CURRENT_USER() AS current_user;
+
+-- 1) Create and switch to DB + schema
+CREATE OR REPLACE DATABASE skilllink;
+USE DATABASE skilllink;
+CREATE OR REPLACE SCHEMA public;
+USE SCHEMA public;
+
+-- 2) Drop old tables if they exist 
+DROP TABLE IF EXISTS mentors;
+DROP TABLE IF EXISTS mentees;
+
+-- 3) Create mentors table (skills and core_values are ARRAY)
+CREATE OR REPLACE TABLE mentors (
+    id INT AUTOINCREMENT PRIMARY KEY,
+    name STRING,
+    bio STRING,
+    skills ARRAY,
+    core_values ARRAY,
+    communication_style STRING
+);
+
+-- 4) Create mentees table
+CREATE OR REPLACE TABLE mentees (
+    id INT AUTOINCREMENT PRIMARY KEY,
+    name STRING,
+    goals STRING,
+    interests ARRAY,
+    preferred_style STRING
+);
+
+-- 5) Insert sample mentors using SELECT + UNION ALL 
+INSERT INTO mentors (name, bio, skills, core_values, communication_style)
+SELECT 'Alice Johnson', 'Robotics engineer passionate about sustainability',
+       ARRAY_CONSTRUCT('Robotics','AI'),
+       ARRAY_CONSTRUCT('Equity','Collaboration'),
+       'Casual'
+UNION ALL
+SELECT 'Mei Chen', 'Software developer who loves teaching high school girls to code',
+       ARRAY_CONSTRUCT('Python','Web Dev'),
+       ARRAY_CONSTRUCT('Patience','Growth'),
+       'Supportive'
+UNION ALL
+SELECT 'Sara Patel', 'Environmental scientist mentoring students in sustainable tech',
+       ARRAY_CONSTRUCT('Sustainability','STEM Outreach'),
+       ARRAY_CONSTRUCT('Equity','Innovation'),
+       'Supportive'
+UNION ALL
+SELECT 'Lina Rodriguez', 'Mobile app developer passionate about STEM outreach',
+       ARRAY_CONSTRUCT('Mobile Dev','UX'),
+       ARRAY_CONSTRUCT('Equity','Collaboration'),
+       'Casual'
+UNION ALL
+SELECT 'Priya Singh', 'Data scientist mentoring students on AI projects',
+       ARRAY_CONSTRUCT('Python','Machine Learning','Data Analysis'),
+       ARRAY_CONSTRUCT('Growth','Patience'),
+       'Supportive'
+UNION ALL
+SELECT 'Hannah Kim', 'Engineer focused on sustainable energy',
+       ARRAY_CONSTRUCT('Sustainability','Robotics'),
+       ARRAY_CONSTRUCT('Innovation','Equity'),
+       'Supportive'
+UNION ALL
+SELECT 'Jessica Brown', 'Cybersecurity expert encouraging girls in tech',
+       ARRAY_CONSTRUCT('Security','Networking','Python'),
+       ARRAY_CONSTRUCT('Collaboration','Integrity'),
+       'Casual';
+
+
+-- 6) Insert sample mentees using the same pattern
+INSERT INTO mentees (name, goals, interests, preferred_style)
+SELECT 'Sophia L.', 'Wants to build confidence in robotics and public speaking',
+       ARRAY_CONSTRUCT('Robotics','Sustainability'),
+       'Supportive'
+UNION ALL
+SELECT 'Emma R.', 'Interested in web development and sustainability projects',
+       ARRAY_CONSTRUCT('Web Dev','Sustainability'),
+       'Casual';
+
+-- 7) Sanity checks (should show rows)
+SHOW TABLES IN SCHEMA skilllink.public;
+SELECT * FROM mentors;
+SELECT * FROM mentees;
+INSERT INTO mentees (name, goals, interests, preferred_style)
+SELECT 'Olivia M.', 'Wants to explore AI and data projects',
+       ARRAY_CONSTRUCT('Python','Machine Learning','Data Analysis'),
+       'Supportive'
+UNION ALL
+SELECT 'Mia T.', 'Interested in mobile apps and UX design',
+       ARRAY_CONSTRUCT('Mobile Dev','UX'),
+       'Casual'
+UNION ALL
+SELECT 'Zoe L.', 'Wants to build sustainable robotics projects',
+       ARRAY_CONSTRUCT('Robotics','Sustainability'),
+       'Supportive'
+UNION ALL
+SELECT 'Emma J.', 'Wants to learn cybersecurity',
+       ARRAY_CONSTRUCT('Security','Networking'),
+       'Casual'
+UNION ALL
+SELECT 'Olivia M.', 'Wants to explore AI and data projects',
+       ARRAY_CONSTRUCT('Python','Machine Learning','Data Analysis'),
+       'Supportive'
+UNION ALL
+SELECT 'Mia T.', 'Interested in mobile apps and UX design',
+       ARRAY_CONSTRUCT('Mobile Dev','UX'),
+       'Casual'
+UNION ALL
+SELECT 'Zoe L.', 'Wants to build sustainable robotics projects',
+       ARRAY_CONSTRUCT('Robotics','Sustainability'),
+       'Supportive'
+UNION ALL
+SELECT 'Emma J.', 'Wants to learn cybersecurity',
+       ARRAY_CONSTRUCT('Security','Networking'),
+       'Casual';
+
+
+-- 8) Robust matching query
+-- This flattens the mentor skills and mentee interests and finds exact overlaps,
+-- returning the matching skills as an array and the match_count, ordered by count.
+
+SELECT
+  m.name AS mentor_name,
+  me.name AS mentee_name,
+  ARRAY_AGG(DISTINCT ms.value) AS matching_skills,
+  COUNT(DISTINCT ms.value) AS match_count
+FROM mentors m
+JOIN mentees me
+  ON TRUE
+, LATERAL FLATTEN(input => m.skills) AS ms
+, LATERAL FLATTEN(input => me.interests) AS mir
+WHERE ms.value = mir.value
+GROUP BY m.id, me.id, m.name, me.name
+ORDER BY me.name, match_count DESC, mentor_name;
